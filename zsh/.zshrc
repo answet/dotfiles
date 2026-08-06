@@ -108,6 +108,7 @@ alias ls='eza -l --color=auto --icons auto'
 alias la='eza -a --color=auto --icons auto'
 alias lt='eza --tree --color=auto --icons auto'
 alias fzf='fzf --height 40% --reverse'
+alias ia="llama cli -hf Qwen/Qwen2.5-7B-Instruct-GGUF:Q4_K_M"
 
 export PATH="$PATH:$HOME/.local/bin"
 export PATH="$HOME/.local/bin/scripts:$PATH"
