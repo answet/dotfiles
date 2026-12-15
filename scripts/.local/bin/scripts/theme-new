@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crea un theme nuevo en ~/.config/hypr/themes/<Nombre> de forma interactiva:
+# Crea un theme nuevo en ~/.config/themes/<Nombre> de forma interactiva:
 # kitty/theme.conf, waybar/colors.css, yazi/theme.toml, zathura/zathurarc y el symlink del wallpaper.
 # Después se activa con: theme-switch <Nombre>
 
@@ -7,7 +7,7 @@ set -euo pipefail
 
 # Todo se resuelve vía ~/.config (symlinks de stow), así no depende de dónde esté el repo.
 DOT="${XDG_CONFIG_HOME:-$HOME/.config}"
-THEMES="${THEMES:-$DOT/hypr/themes}"
+THEMES="${THEMES:-$DOT/themes}"
 QS_THEMES="${QS_THEMES:-$HOME/.config/quickshell/themes}"
 WALLDIR="$HOME/Pictures/Wallpapers"
 
@@ -260,7 +260,7 @@ EOF
 
 # JSON para la página TEMAS de la barra de quickshell. La barra arma el
 # nombre capitalizando la primera letra del archivo, que tiene que
-# coincidir con la carpeta en hypr/themes.
+# coincidir con la carpeta en ~/.config/themes.
 mkdir -p "$QS_THEMES"
 QS_FILE="$QS_THEMES/${NAME,}.json"
 cat > "$QS_FILE" <<EOF

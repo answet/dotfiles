@@ -2,7 +2,7 @@
 # ============================================================
 #  Game Mode para Hyprland (config en Lua)
 #
-#  Uso: game-mode.sh [toggle|on|off|status]   (por defecto: toggle)
+#  Uso: game-mode [toggle|on|off|status]   (por defecto: toggle)
 #
 #  Al activar:
 #    - Hyprland: sin animaciones, blur, sombras, gaps ni bordes

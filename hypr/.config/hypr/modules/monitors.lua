@@ -1,13 +1,20 @@
-hl.monitor({
-	output = "DP-1",
-	mode = "1920x1080@60",
-	position = "1920x0",
-	scale = 1,
-})
+-- Monitores.
+-- Cada máquina puede tener su propia config en modules/monitors_local.lua
+-- (ignorado por git; copiá monitors_local.example.lua como punto de partida).
+-- Si no existe, se usa la resolución preferida de cada monitor, ubicados en automático.
 
-hl.monitor({
-	output = "HDMI-A-1",
-	mode = "1920x1080@60",
-	position = "0x0",
-	scale = 1,
-})
+local ok, err = pcall(require, "modules.monitors_local")
+
+if not ok then
+	if not tostring(err):find("monitors_local", 1, true) or not tostring(err):find("not found", 1, true) then
+		-- el archivo existe pero tiene un error: que se vea
+		error(err)
+	end
+
+	hl.monitor({
+		output = "",
+		mode = "preferred",
+		position = "auto",
+		scale = 1,
+	})
+end

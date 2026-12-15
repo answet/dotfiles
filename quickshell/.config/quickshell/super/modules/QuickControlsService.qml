@@ -64,9 +64,9 @@ QtObject {
         onTriggered: if (root.nightLightEnabled) root.startNightLight()
     }
 
-    // ── Game Mode (~/.local/bin/scripts/game-mode.sh) ──
+    // ── Game Mode (~/.local/bin/scripts/game-mode) ──
     // El estado real lo guarda el script; acá solo se refleja.
-    readonly property string gameModeScript: Quickshell.env("HOME") + "/.local/bin/scripts/game-mode.sh"
+    readonly property string gameModeScript: Quickshell.env("HOME") + "/.local/bin/scripts/game-mode"
     property bool gameModeActive: false
     property bool gameModeBusy: false
 

@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Revisa que los dotfiles estén bien instalados. No cambia nada.
+#
+# Uso: dotfiles-doctor [--all]   (--all: también revisa los paquetes opcionales)
+#
+# Revisa: symlinks de stow, symlinks rotos, paquetes faltantes, theme activo y
+# archivos generados, wallpapers, servicios, shell y errores de config de Hyprland.
+# Sale con código 1 si encontró algún error (✗); los avisos (!) no cuentan.
+
+set -uo pipefail
+
+DOTFILES="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../.." && pwd)"
+CFG="$HOME/.config"
+check_optional=false
+[ "${1:-}" = "--all" ] && check_optional=true
+
+if [ -t 1 ]; then
+    G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' B=$'\e[1m' D=$'\e[2m' N=$'\e[0m'
+else
+    G="" Y="" R="" B="" D="" N=""
+fi
+
+errors=0 warnings=0
+ok()      { echo "  ${G}✓${N} $*"; }
+warn()    { echo "  ${Y}!${N} $*"; warnings=$((warnings + 1)); }
+fail()    { echo "  ${R}✗${N} $*"; errors=$((errors + 1)); }
+section() { echo; echo "${B}$*${N}"; }
+
+read_list() { [ -f "$1" ] && grep -vE '^\s*(#|$)' "$1"; }
+
+echo "${B}dotfiles-doctor${N} ${D}($DOTFILES)${N}"
+
+# ── Symlinks de stow ─────────────────────────────────────────────
+section "Symlinks (stow)"
+if ! command -v stow >/dev/null; then
+    fail "GNU Stow no está instalado (sudo pacman -S stow)"
+else
+    # La lista de paquetes sale de link.sh, para no tenerla en dos lugares.
+    eval "$(grep -m1 '^PACKAGES=' "$DOTFILES/link.sh")"
+    for pkg in "${PACKAGES[@]}"; do
+        out="$(stow -n -v --dir="$DOTFILES" --target="$HOME" -S "$pkg" 2>&1 | grep -v '^WARNING: in simulation mode')"
+        if [ -z "$out" ]; then
+            ok "$pkg"
+        elif grep -q '^LINK:' <<<"$out" && ! grep -qiE 'conflict|cannot|existing' <<<"$out"; then
+            warn "$pkg: faltan symlinks → ./link.sh $pkg"
+        else
+            fail "$pkg: conflicto → ./link.sh $pkg lo resuelve (hace backup)"
+            sed 's/^/      /' <<<"$out" | head -5
+        fi
+    done
+fi
+
+# ── Symlinks rotos dentro del repo ───────────────────────────────
+section "Symlinks rotos en el repo"
+broken=0
+while IFS= read -r link; do
+    rel="${link#"$DOTFILES/"}"
+    case "$rel" in
+        themes/*/wallpaper) continue ;;   # se revisan aparte
+    esac
+    fail "$rel → $(readlink "$link")"
+    broken=$((broken + 1))
+done < <(find "$DOTFILES" -path "$DOTFILES/.git" -prune -o -xtype l -print 2>/dev/null)
+[ "$broken" -eq 0 ] && ok "ninguno"
+
+# ── Paquetes ─────────────────────────────────────────────────────
+section "Paquetes"
+installed="$(pacman -Qq 2>/dev/null)"
+lists=(base)
+$check_optional && lists+=(optional)
+for l in "${lists[@]}"; do
+    for mgr in pacman aur; do
+        file="$DOTFILES/packages/$l/$mgr.txt"
+        [ -f "$file" ] || continue
+        missing=()
+        while IFS= read -r p; do
+            grep -qx "$p" <<<"$installed" || missing+=("$p")
+        done < <(read_list "$file")
+        if [ ${#missing[@]} -eq 0 ]; then
+            ok "$l/$mgr.txt"
+        elif [ "$l" = base ]; then
+            fail "$l/$mgr.txt: faltan ${missing[*]}"
+        else
+            warn "$l/$mgr.txt: faltan ${missing[*]}"
+        fi
+    done
+    file="$DOTFILES/packages/$l/pipx.txt"
+    if [ -s "$file" ] && command -v pipx >/dev/null; then
+        pipx_installed="$(pipx list --short 2>/dev/null | cut -d' ' -f1)"
+        missing=()
+        while IFS= read -r p; do
+            grep -qx "$p" <<<"$pipx_installed" || missing+=("$p")
+        done < <(read_list "$file")
+        [ ${#missing[@]} -eq 0 ] && ok "$l/pipx.txt" || warn "$l/pipx.txt: faltan ${missing[*]}"
+    fi
+done
+$check_optional || echo "  ${D}(los opcionales se revisan con --all)${N}"
+
+# ── Theme ────────────────────────────────────────────────────────
+section "Theme"
+link="$(readlink "$CFG/kitty/theme.conf" 2>/dev/null || true)"
+if [ -z "$link" ]; then
+    fail "no hay theme activo → theme-switch <Nombre>"
+else
+    active="$(basename "$(dirname "$(dirname "$link")")")"
+    ok "activo: $active"
+    for f in kitty/theme.conf waybar/colors.css yazi/theme.toml zathura/theme hypr/wallpaper hypr/colors.lua wofi/colors; do
+        [ -e "$CFG/$f" ] || fail "falta ~/.config/$f → theme-switch $active"
+    done
+    # Todos los symlinks del theme tienen que apuntar al mismo theme
+    for f in waybar/colors.css yazi/theme.toml zathura/theme; do
+        t="$(readlink "$CFG/$f" 2>/dev/null || true)"
+        [ -n "$t" ] && [[ "$t" != *"/themes/$active/"* ]] && warn "~/.config/$f apunta a otro theme ($t)"
+    done
+fi
+for t in "$CFG"/themes/*/; do
+    name="$(basename "$t")"
+    [ -e "$t/wallpaper" ] || warn "$name: falta el wallpaper $(readlink "$t/wallpaper" 2>/dev/null)"
+done
+
+# ── Sistema ──────────────────────────────────────────────────────
+section "Sistema"
+shell="$(getent passwd "$USER" | cut -d: -f7)"
+[ "$(basename "$shell")" = zsh ] && ok "shell: zsh" || warn "tu shell es $shell → chsh -s \$(command -v zsh)"
+[ -d "$HOME/.oh-my-zsh" ] && ok "Oh My Zsh" || fail "falta Oh My Zsh → ./install.sh"
+
+eval "$(grep -m1 '^SERVICES=' "$DOTFILES/install.sh")"
+for svc in "${SERVICES[@]}"; do
+    if systemctl is-enabled --quiet "$svc" 2>/dev/null; then
+        ok "$svc habilitado"
+    else
+        warn "$svc no está habilitado → sudo systemctl enable $svc"
+    fi
+done
+
+[ -f "$CFG/hypr/modules/monitors_local.lua" ] && ok "monitors_local.lua" \
+    || warn "no hay monitors_local.lua (se usa la config automática)"
+
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null; then
+    errs="$(hyprctl configerrors 2>/dev/null | grep -v '^\s*$' || true)"
+    if [ -z "$errs" ]; then
+        ok "Hyprland sin errores de config"
+    else
+        fail "Hyprland tiene errores de config:"
+        sed 's/^/      /' <<<"$errs" | head -10
+    fi
+fi
+
+# ── Resumen ──────────────────────────────────────────────────────
+echo
+if [ "$errors" -eq 0 ] && [ "$warnings" -eq 0 ]; then
+    echo "${G}${B}Todo bien.${N}"
+else
+    echo "${B}$errors error(es), $warnings aviso(s).${N}"
+fi
+[ "$errors" -eq 0 ]

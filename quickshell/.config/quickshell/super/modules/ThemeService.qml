@@ -246,7 +246,7 @@ QtObject {
 
     function applyEnvironmentTheme(name) {
         environmentThemeProc.command = [
-            Quickshell.env("HOME") + "/.config/quickshell/super/apply-theme.sh",
+            Quickshell.env("HOME") + "/.config/quickshell/super/apply-theme",
             String(name)
         ]
         environmentThemeProc.running = true

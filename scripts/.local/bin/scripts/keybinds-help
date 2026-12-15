@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Muestra los atajos de Hyprland agrupados por categoría.
+# Se arma en vivo con `hyprctl binds`, a partir de las descripciones
+# "Categoría: texto" de ~/.config/hypr/modules/keybinds.lua, así nunca queda desactualizado.
+#
+# Uso: keybinds-help [--plain]   (--plain: sin colores)
+
+set -euo pipefail
+
+bold=$'\e[1m' dim=$'\e[2m' accent=$'\e[36m' reset=$'\e[0m'
+if [ "${1:-}" = "--plain" ] || [ ! -t 1 ]; then
+    bold="" dim="" accent="" reset=""
+fi
+
+command -v hyprctl >/dev/null || { echo "hyprctl no está disponible" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Falta jq" >&2; exit 1; }
+
+binds="$(hyprctl binds -j)" || { echo "No pude leer los atajos (¿Hyprland está corriendo?)" >&2; exit 1; }
+
+# Cada línea: categoría<TAB>atajo(s)<TAB>descripción
+rows="$(jq -r '
+  def mods:
+    [ (if . / 64 | floor % 2 == 1 then "SUPER" else empty end),
+      (if . / 4  | floor % 2 == 1 then "CTRL"  else empty end),
+      (if . / 8  | floor % 2 == 1 then "ALT"   else empty end),
+      (if .      | floor % 2 == 1 then "SHIFT" else empty end) ];
+  def prettykey:
+    {
+      "mouse:272": "clic izq.", "mouse:273": "clic der.",
+      "mouse_down": "rueda ↓", "mouse_up": "rueda ↑",
+      "XF86AudioRaiseVolume": "Vol+", "XF86AudioLowerVolume": "Vol-",
+      "XF86AudioMute": "Mute", "XF86AudioMicMute": "MicMute",
+      "XF86AudioNext": "Next", "XF86AudioPrev": "Prev",
+      "XF86AudioPlay": "Play", "XF86AudioPause": "Pause",
+      "Return": "Enter", "space": "Space"
+    }[.] // .;
+
+  [ to_entries[] | .key as $i | .value | select(.submap == "") |
+    { i: $i,
+      mods: (.modmask | mods | join(" + ")),
+      key:  (.key | prettykey),
+      desc: (if .has_description then .description else "Otros: " + .dispatcher + " " + .arg end) } ]
+  # Un renglón por descripción (ej: los 10 workspaces), en el orden de keybinds.lua
+  | group_by(.desc)
+  | map({
+      i: (map(.i) | min),
+      desc: .[0].desc,
+      mods: .[0].mods,
+      keys: (reduce (map(.key))[] as $k ([]; if index([$k]) then . else . + [$k] end))
+    })
+  | sort_by(.i)
+  | map(
+      . as $b
+      | ($b.desc | capture("^(?<cat>[^:]+):\\s*(?<txt>.*)$") // {cat: "Otros", txt: $b.desc}) as $d
+      | ($b.keys | if length > 3 then (first + "…" + last) else join(" / ") end) as $k
+      | { cat: $d.cat, txt: $d.txt,
+          keys: (if $b.mods == "" then $k else $b.mods + " + " + $k end) })
+  # Relleno calculado acá (jq cuenta caracteres, no bytes, así "…" y "↑" alinean bien)
+  | (map(.keys | length) | max + 2) as $w
+  | .[]
+  | [ .cat, (.keys + (" " * ($w - (.keys | length)))), .txt ]
+  | @tsv
+' <<<"$binds")"
+
+echo "${bold}Atajos de Hyprland${reset}  ${dim}(SUPER + H)${reset}"
+
+# Orden de categorías: primero las conocidas, después el resto alfabético.
+order=(Ventanas Workspaces Apps Sistema Audio Capturas)
+mapfile -t cats < <(cut -f1 <<<"$rows" | sort -u)
+sorted=()
+for c in "${order[@]}"; do
+    printf '%s\n' "${cats[@]}" | grep -qx "$c" && sorted+=("$c")
+done
+for c in "${cats[@]}"; do
+    printf '%s\n' "${order[@]}" | grep -qx "$c" || sorted+=("$c")
+done
+
+for cat in "${sorted[@]}"; do
+    echo
+    echo "${bold}${cat}${reset}"
+    awk -F'\t' -v c="$cat" '$1 == c' <<<"$rows" | while IFS=$'\t' read -r _ keys desc; do
+        printf '  %s%s%s%s\n' "$accent" "$keys" "$reset" "$desc"
+    done
+done

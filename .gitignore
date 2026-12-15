@@ -1,9 +1,23 @@
-
 *.swp
 *.swo
 *~
 .cache/
-.bak
+*.bak
+*.bak.*
 *.log
 **/.git/
+
+# Generados por theme-switch (theme activo). install.sh los vuelve a crear.
 hypr/.config/hypr/colors.lua
+hypr/.config/hypr/wallpaper
+kitty/.config/kitty/theme.conf
+waybar/.config/waybar/colors.css
+wofi/.config/wofi/colors
+yazi/.config/yazi/theme.toml
+zathura/.config/zathura/theme
+
+# Config de monitores de cada máquina (ver hypr/.config/hypr/modules/monitors.lua)
+hypr/.config/hypr/modules/monitors_local.lua
+
+# Overrides de zsh de cada máquina
+zsh/.config/zsh/local.zsh

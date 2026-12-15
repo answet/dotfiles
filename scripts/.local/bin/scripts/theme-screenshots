@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Saca una captura de cada theme para el README (docs/screenshots/<Nombre>.jpg).
+# Va a un workspace vacío del monitor activo, abre kitty con fastfetch, aplica cada
+# theme, captura ese monitor y al final vuelve al workspace y al theme de antes.
+#
+# Uso: theme-screenshots [Nombre...]   (sin argumentos: todos los themes)
+
+set -euo pipefail
+
+DOTFILES="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../.." && pwd)"
+OUT="$DOTFILES/docs/screenshots"
+THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/themes"
+SWITCH="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/theme-switch"
+
+for c in grim magick hyprctl jq kitty fastfetch; do
+    command -v "$c" >/dev/null || { echo "Falta $c" >&2; exit 1; }
+done
+
+if [ $# -gt 0 ]; then
+    themes=("$@")
+else
+    mapfile -t themes < <(find "$THEMES/" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+fi
+
+prev_theme="$("$SWITCH" | sed -n 's/^Activo: //p')"
+prev_ws="$(hyprctl activeworkspace -j | jq -r .id)"
+monitor="$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')"
+
+kitty_pid=""
+cleanup() {
+    [ -n "$kitty_pid" ] && kill "$kitty_pid" 2>/dev/null || true
+    [ -n "$prev_theme" ] && "$SWITCH" "$prev_theme" --quiet >/dev/null 2>&1 || true
+    hyprctl dispatch "hl.dsp.focus({ workspace = $prev_ws })" >/dev/null || true
+}
+trap cleanup EXIT
+
+mkdir -p "$OUT"
+hyprctl dispatch 'hl.dsp.focus({ workspace = "empty" })' >/dev/null
+sleep 0.5
+
+# Sin usuario, hostname, IP ni discos: las capturas terminan en el repo.
+kitty --title "theme-screenshots" sh -c \
+    'fastfetch --structure os:kernel:wm:terminal:shell:cpu:break:colors; exec sleep infinity' \
+    >/dev/null 2>&1 &
+kitty_pid=$!
+sleep 1.5
+
+for t in "${themes[@]}"; do
+    echo "Capturando $t..."
+    "$SWITCH" "$t" --quiet >/dev/null
+    sleep 2.5   # que hyprpaper, kitty y quickshell terminen de recargar
+    grim -o "$monitor" - | magick - -resize 1600x -quality 82 "$OUT/$t.jpg"
+done
+
+echo "Listo: $OUT"

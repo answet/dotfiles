@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Puente entre quickshell (ThemeService.qml) y theme-switch.
+# Protocolo de salida: "OK:" o "ERROR:<mensaje>" en stdout.
+set -uo pipefail
+
+theme_name=${1:-}
+if [[ ! "$theme_name" =~ ^[[:alnum:]_.-]+$ ]]; then
+  printf 'ERROR:Nombre de tema no válido\n'
+  exit 2
+fi
+
+if [[ ! -d "${XDG_CONFIG_HOME:-$HOME/.config}/themes/$theme_name" ]]; then
+  printf 'ERROR:No existe el tema global %s\n' "$theme_name"
+  exit 2
+fi
+
+# quickshell aplica el wallpaper por su cuenta, así que no reiniciamos hyprpaper.
+if ! out=$("$HOME/.local/bin/scripts/theme-switch" "$theme_name" --no-hyprpaper 2>&1); then
+  printf 'ERROR:%s\n' "$(tail -n1 <<<"$out")"
+  exit 2
+fi
+
+printf 'OK:\n'

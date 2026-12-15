@@ -15,7 +15,7 @@ shopt -s dotglob nullglob
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET="$HOME"
 
-PACKAGES=(hypr kitty waybar wofi nsxiv yazi nvim zathura quickshell zsh scripts)
+PACKAGES=(themes hypr kitty waybar wofi nsxiv yazi nvim zathura quickshell zsh scripts)
 
 if ! command -v stow >/dev/null; then
     echo "Falta GNU Stow: sudo pacman -S stow" >&2
@@ -28,6 +28,10 @@ if [ "${1:-}" = "-D" ]; then
     shift
 fi
 [ $# -gt 0 ] && PACKAGES=("$@")
+
+# Carpetas que tienen que ser reales: si no existen, stow las convertiría en un
+# symlink al primer paquete y todo lo que otra app escriba ahí caería en el repo.
+mkdir -p "$TARGET/.config" "$TARGET/.local/bin"
 
 # prepare <origen en el paquete> <destino en $HOME>
 # Recorre igual que stow: si el destino es una carpeta real, entra; si no, ese es
@@ -43,8 +47,14 @@ prepare() {
     fi
 
     if [ -L "$dst" ]; then
+        # Los symlinks de stow son relativos: esos los maneja stow (--restow).
+        # Los absolutos que apuntan al repo son del link.sh viejo: se borran.
+        case "$(readlink "$dst")" in
+            /*) ;;
+            *)  return ;;
+        esac
         case "$(readlink -f "$dst" 2>/dev/null)" in
-            "$DOTFILES"/*) rm "$dst"; return ;;   # symlink nuestro (viejo o de stow)
+            "$DOTFILES"/*) rm "$dst"; return ;;
         esac
     elif [ ! -e "$dst" ]; then
         return

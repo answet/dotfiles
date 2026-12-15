@@ -158,7 +158,7 @@ mkdir -p "$HOME/Pictures/Wallpapers" "$HOME/.cache" "$HOME/.local/bin"
 log "Creando symlinks..."
 "$DOTFILES/link.sh"
 
-THEMES="$HOME/.config/hypr/themes"
+THEMES="$HOME/.config/themes"
 
 log "Revisando wallpapers de los themes..."
 for theme in "$THEMES"/*/; do

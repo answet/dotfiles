@@ -1,1 +1,2 @@
-/home/answet/.config/hypr/themes/Minima/zathura/zathurarc
+# Colores del theme activo (lo enlaza theme-switch como ./theme)
+include theme

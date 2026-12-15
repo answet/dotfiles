@@ -1,4 +1,9 @@
-local colors = require("colors")
+-- colors.lua lo genera theme-switch desde el theme activo. Si todavía no
+-- existe (instalación nueva), se usan grises para no romper la config.
+local ok, colors = pcall(require, "colors")
+if not ok then
+	colors = { color0 = "rgba(30,30,30,1.0)", color2 = "rgba(150,150,150,1.0)" }
+end
 
 hl.config({
 
