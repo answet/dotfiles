@@ -1,0 +1,18 @@
+{
+    "colors": {
+        "bg":            "#0d0a10",
+        "text":          "#e0d6e6",
+        "muted":         "#9a7fb0",
+        "divider":       "#3a2e45",
+        "hover":         "#1a1420",
+        "danger":        "#a3243f",
+        "accent":        "#c9a24a",
+        "notchSpecialText": "#c9a24a",
+        "arrow":         "#7a6a8a",
+        "dot":           "#5b2a6e",
+        "field":         "#1a1420",
+        "artBg":         "#120e16",
+        "artGlyph":      "#5b2a6e",
+        "workspaceText": "#7a6a8a"
+    }
+}

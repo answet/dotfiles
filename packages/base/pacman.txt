@@ -45,6 +45,7 @@ zathura-cb
 ttf-dejavu
 ttf-fira-code
 ttf-firacode-nerd
+ttf-nerd-fonts-symbols
 ttf-roboto
 ttf-roboto-mono
 
@@ -56,20 +57,26 @@ otf-font-awesome
 
 hyprland
 hyprlock
+hypridle
 hyprpaper
 hyprpicker
 hyprshot
 hyprshutdown
 
+quickshell
 waybar
 wofi
 dunst
+libnotify
 
 wl-clipboard
 cliphist
 grim
 slurp
 playerctl
+
+power-profiles-daemon
+aria2
 
 xdg-desktop-portal
 xdg-desktop-portal-hyprland
