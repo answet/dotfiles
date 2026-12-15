@@ -6,4 +6,4 @@
 .bak
 *.log
 **/.git/
-hypr/colors.lua
+hypr/.config/hypr/colors.lua

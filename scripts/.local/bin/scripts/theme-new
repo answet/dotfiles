@@ -1,0 +1,298 @@
+#!/usr/bin/env bash
+# Crea un theme nuevo en ~/.config/hypr/themes/<Nombre> de forma interactiva:
+# kitty/theme.conf, waybar/colors.css, yazi/theme.toml, zathura/zathurarc y el symlink del wallpaper.
+# Después se activa con: theme-switch <Nombre>
+
+set -euo pipefail
+
+# Todo se resuelve vía ~/.config (symlinks de stow), así no depende de dónde esté el repo.
+DOT="${XDG_CONFIG_HOME:-$HOME/.config}"
+THEMES="${THEMES:-$DOT/hypr/themes}"
+QS_THEMES="${QS_THEMES:-$HOME/.config/quickshell/themes}"
+WALLDIR="$HOME/Pictures/Wallpapers"
+
+# ---------- helpers ----------
+bold() { printf '\e[1m%s\e[0m\n' "$*"; }
+err()  { printf '\e[31m%s\e[0m\n' "$*" >&2; }
+
+swatch() { # swatch #rrggbb
+    local c=${1#\#}
+    printf '\e[48;2;%d;%d;%dm      \e[0m' $((16#${c:0:2})) $((16#${c:2:2})) $((16#${c:4:2}))
+}
+
+is_hex() { [[ "$1" =~ ^#?[[:xdigit:]]{6}$ ]]; }
+
+# ask_color VAR "Descripción" default
+ask_color() {
+    local var=$1 desc=$2 def=$3 val
+    while true; do
+        printf '  %-28s ' "$desc"; swatch "$def"; read -rp " [$def]: " val
+        val=${val:-$def}
+        if is_hex "$val"; then
+            [[ $val == \#* ]] || val="#$val"
+            val=${val,,}
+            printf -v "$var" '%s' "$val"
+            printf '  %-28s ' ""; swatch "$val"; echo " $val"
+            return
+        fi
+        err "  Color inválido, usá formato #rrggbb"
+    done
+}
+
+ask_yn() { # ask_yn "pregunta" default(s/n)
+    local ans
+    read -rp "$1 [$( [[ $2 == s ]] && echo S/n || echo s/N )]: " ans
+    ans=${ans:-$2}
+    [[ ${ans,,} == s* || ${ans,,} == y* ]]
+}
+
+# ---------- 1. nombre ----------
+echo; bold "== Nuevo theme =="
+while true; do
+    read -rp "Nombre del theme: " NAME
+    NAME=${NAME// /_}
+    NAME=${NAME^}   # la barra muestra los temas con mayúscula inicial
+    if [[ -z "$NAME" || ! "$NAME" =~ ^[A-Za-z0-9_-]+$ ]]; then
+        err "Usá solo letras, números, _ o -"
+    elif [[ -e "$THEMES/$NAME" ]]; then
+        if ask_yn "Ya existe '$NAME'. ¿Sobrescribir?" n; then break; fi
+    else
+        break
+    fi
+done
+
+# ---------- 2. wallpaper ----------
+echo; bold "Wallpaper"
+WALL=""
+if command -v fzf >/dev/null && [[ -d "$WALLDIR" ]] && ask_yn "¿Elegir de $WALLDIR con fzf?" s; then
+    WALL=$(find "$WALLDIR" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
+        | sort | command fzf --height 40% --reverse --prompt "Wallpaper> ") || true
+fi
+while [[ -z "$WALL" || ! -f "$WALL" ]]; do
+    read -rep "Ruta al wallpaper: " WALL
+    WALL=${WALL/#\~/$HOME}
+    [[ -f "$WALL" ]] || err "No existe: $WALL"
+done
+WALL=$(readlink -f "$WALL")
+echo "  → $WALL"
+
+# ---------- 3. colores base ----------
+echo; bold "Colores base (Enter = valor por defecto)"
+ask_color BG     "Fondo"                       "#111111"
+ask_color BG2    "Fondo secundario"            "#1c1c1c"
+ask_color DIM    "Apagado / bordes sutiles"    "#3a3a3a"
+ask_color FG     "Texto"                       "#d8d8d8"
+ask_color SEC    "Texto secundario"            "#8a8a8a"
+ask_color ACC    "Acento principal"            "#c0c0c0"
+ask_color DNG    "Error / peligro"             "#d04a4a"
+ask_color WRN    "Advertencia"                 "#d09a4a"
+
+echo; bold "Waybar"
+ask_color BORDER "Borde de waybar"             "$DIM"
+ask_color WSBG   "Workspace activo (fondo)"    "$ACC"
+ask_color WSFG   "Workspace activo (texto)"    "$BG"
+
+# ---------- 4. colores ANSI ----------
+names=(negro rojo verde amarillo azul magenta cyan blanco)
+C=("$BG2" "$DNG" "#8a9a63" "$WRN" "#6f8aa8" "$ACC" "$SEC" "$FG"
+   "$DIM" "$DNG" "#9aab72" "$WRN" "#86a0bd" "$ACC" "$SEC" "$FG")
+echo; bold "Colores de terminal (16 ANSI)"
+for i in "${!C[@]}"; do printf '%s' "$(swatch "${C[$i]}")"; [[ $i == 7 ]] && echo; done; echo
+if ask_yn "¿Personalizar los 16 colores ANSI? (si no, se usan los de arriba)" n; then
+    for i in "${!C[@]}"; do
+        n=${names[$((i % 8))]}; (( i >= 8 )) && n="$n brillante"
+        ask_color "C[$i]" "color$i ($n)" "${C[$i]}"
+    done
+fi
+
+# ---------- 5. resumen ----------
+echo; bold "Resumen: $NAME"
+echo "  Wallpaper: $WALL"
+for v in BG BG2 DIM FG SEC ACC DNG WRN BORDER WSBG WSFG; do
+    printf '  %-7s ' "$v"; swatch "${!v}"; echo " ${!v}"
+done
+printf '  ANSI    '; for c in "${C[@]}"; do swatch "$c"; done; echo
+printf '\n  \e[48;2;%d;%d;%dm\e[38;2;%d;%d;%dm  Así se ve el texto sobre el fondo  \e[0m\n' \
+    $((16#${BG:1:2})) $((16#${BG:3:2})) $((16#${BG:5:2})) $((16#${FG:1:2})) $((16#${FG:3:2})) $((16#${FG:5:2}))
+echo
+ask_yn "¿Crear el theme?" s || { echo "Cancelado."; exit 0; }
+
+# ---------- 6. generar archivos ----------
+D="$THEMES/$NAME"
+mkdir -p "$D"/{kitty,waybar,yazi,zathura}
+ln -sfn "$WALL" "$D/wallpaper"
+
+{
+    echo "# $NAME — kitty theme (generado por theme-new)"
+    echo
+    echo "foreground            $FG"
+    echo "background            $BG"
+    echo "selection_foreground  $BG"
+    echo "selection_background  $ACC"
+    echo "url_color             $SEC"
+    echo "cursor                $ACC"
+    echo "cursor_text_color     $BG"
+    echo "active_border_color   $ACC"
+    echo "inactive_border_color $DIM"
+    echo
+    for i in "${!C[@]}"; do echo "color$i ${C[$i]}"; done
+} > "$D/kitty/theme.conf"
+
+cat > "$D/waybar/colors.css" <<EOF
+@define-color background $BG;
+@define-color foreground $FG;
+@define-color border     $BORDER;
+
+@define-color workspace-active-background $WSBG;
+@define-color workspace-active-color      $WSFG;
+EOF
+
+cat > "$D/yazi/theme.toml" <<EOF
+[mode]
+normal_main = { fg = "$BG", bg = "$FG", bold = true }
+normal_alt  = { fg = "$FG", bg = "reset" }
+select_main = { fg = "$BG", bg = "$ACC", bold = true }
+select_alt  = { fg = "$ACC", bg = "reset" }
+unset_main  = { fg = "$BG", bg = "$DNG", bold = true }
+unset_alt   = { fg = "$DNG", bg = "reset" }
+
+[status]
+overall = { fg = "$FG", bg = "$BG" }
+perm_type = { fg = "$ACC", bold = true }
+perm_read = { fg = "$SEC" }
+perm_write = { fg = "$FG" }
+perm_exec = { fg = "$DNG" }
+perm_sep = { fg = "$DIM" }
+progress_label = { fg = "$FG", bold = true }
+progress_normal = { fg = "$ACC", bg = "$BG" }
+progress_error = { fg = "$DNG", bg = "$BG" }
+
+[mgr]
+cwd = { fg = "$ACC", bold = true }
+find_keyword = { fg = "$ACC", bold = true, underline = true }
+find_position = { fg = "$SEC", bold = true }
+marker_copied = { fg = "$ACC", bg = "$ACC" }
+marker_cut = { fg = "$DNG", bg = "$DNG" }
+marker_marked = { fg = "$FG", bg = "$FG" }
+marker_selected = { fg = "$SEC", bg = "$SEC" }
+count_copied = { fg = "$BG", bg = "$ACC" }
+count_cut = { fg = "$BG", bg = "$DNG" }
+count_selected = { fg = "$BG", bg = "$SEC" }
+border_style = { fg = "$DIM" }
+hovered = { fg = "$FG", bg = "$BG2", bold = true }
+
+[indicator]
+parent = { fg = "$SEC", bold = true }
+current = { fg = "$ACC", bold = true }
+preview = { fg = "$SEC", bold = true }
+
+[tabs]
+active = { fg = "$BG", bg = "$ACC" }
+inactive = { fg = "$FG", bg = "$BG2" }
+
+[input]
+border = { fg = "$ACC" }
+title = { fg = "$ACC" }
+value = { fg = "$FG" }
+selected = { reversed = true }
+
+[pick]
+border = { fg = "$ACC" }
+active = { fg = "$BG", bg = "$ACC" }
+inactive = { fg = "$FG" }
+
+[confirm]
+border = { fg = "$ACC" }
+title = { fg = "$ACC" }
+body = { fg = "$FG" }
+list = { fg = "$FG" }
+btn_yes = { fg = "$BG", bg = "$ACC" }
+btn_no = { fg = "$BG", bg = "$DNG" }
+btn_labels = [ " Yes ", " No " ]
+
+[notify]
+title_info = { fg = "$ACC" }
+title_warn = { fg = "$WRN" }
+title_error = { fg = "$DNG" }
+EOF
+
+cat > "$D/zathura/zathurarc" <<EOF
+set notification-error-bg       "$BG"
+set notification-error-fg       "$DNG"
+set notification-warning-bg     "$BG"
+set notification-warning-fg     "$WRN"
+set notification-bg             "$BG"
+set notification-fg             "$FG"
+
+set completion-bg               "$BG"
+set completion-fg               "$FG"
+set completion-group-bg         "$BG2"
+set completion-group-fg         "$FG"
+set completion-highlight-bg     "$ACC"
+set completion-highlight-fg     "$BG2"
+
+set index-bg                    "$BG"
+set index-fg                    "$SEC"
+set index-active-bg             "$SEC"
+set index-active-fg             "$BG"
+
+set inputbar-bg                 "$BG"
+set inputbar-fg                 "$FG"
+
+set statusbar-bg                "$BG"
+set statusbar-fg                "$FG"
+
+set highlight-color             "$WRN"
+set highlight-active-color      "$DNG"
+
+set default-bg                  "$BG"
+set default-fg                  "$FG"
+set render-loading              "true"
+set render-loading-bg           "$BG"
+set render-loading-fg           "$DIM"
+
+set recolor-lightcolor          "$BG"
+set recolor-darkcolor           "$FG"
+set recolor                     "true"
+set font                        "JetBrainsMono Nerd Font"
+set guioptions                  none
+EOF
+
+# JSON para la página TEMAS de la barra de quickshell. La barra arma el
+# nombre capitalizando la primera letra del archivo, que tiene que
+# coincidir con la carpeta en hypr/themes.
+mkdir -p "$QS_THEMES"
+QS_FILE="$QS_THEMES/${NAME,}.json"
+cat > "$QS_FILE" <<EOF
+{
+    "colors": {
+        "bg":            "$BG",
+        "text":          "$FG",
+        "muted":         "$SEC",
+        "divider":       "$DIM",
+        "hover":         "$BG2",
+        "danger":        "$DNG",
+        "accent":        "$ACC",
+        "notchSpecialText": "$ACC",
+        "arrow":         "$SEC",
+        "dot":           "$DIM",
+        "field":         "$BG2",
+        "artBg":         "$BG2",
+        "artGlyph":      "$DIM",
+        "workspaceText": "$SEC"
+    }
+}
+EOF
+
+echo
+bold "✓ Theme '$NAME' creado en $D"
+find "$D" -mindepth 1 | sed "s|$D/|  |" | sort
+echo "  + barra quickshell: $QS_FILE"
+
+# ---------- 7. activar ----------
+echo
+if ask_yn "¿Activarlo ahora?" s; then
+    "$(dirname "$(readlink -f "$0")")/theme-switch" "$NAME"
+else
+    echo "Activalo cuando quieras con: theme-switch $NAME"
+fi

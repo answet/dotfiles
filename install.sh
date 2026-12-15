@@ -1,24 +1,30 @@
 #!/usr/bin/env bash
 # Instala paquetes, Oh My Zsh y crea los symlinks. Se puede volver a correr sin problema.
 #
-# Uso: ./install.sh [--optional] [--no-optional] [--link-only]
+# Uso: ./install.sh [--optional] [--no-optional] [--system] [--link-only]
 #   --optional      instala también los paquetes opcionales sin preguntar
 #   --no-optional   no instala los opcionales ni pregunta
-#   --link-only     solo crea los symlinks (no instala nada)
+#   --system        instala también packages/system (kernel, firmware, bootloader)
+#   --link-only     solo crea los symlinks y aplica el theme (no instala nada)
 
 set -euo pipefail
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DOTFILES"
 
+DEFAULT_THEME=Minima
+SERVICES=(NetworkManager.service bluetooth.service sddm.service)
+
 optional=ask
+system=false
 link_only=false
 for arg in "$@"; do
     case "$arg" in
         --optional)    optional=yes ;;
         --no-optional) optional=no ;;
+        --system)      system=true ;;
         --link-only)   link_only=true ;;
-        -h|--help)     sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)     sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Opción desconocida: $arg" >&2; exit 1 ;;
     esac
 done
@@ -70,11 +76,41 @@ install_yay() {
     rm -rf "$tmp"
 }
 
-if [ "$DOTFILES" != "$HOME/dotfiles" ]; then
-    warn "El repo está en $DOTFILES, pero varios scripts (theme-switch, theme-new, quickshell) esperan ~/dotfiles."
-fi
+enable_services() {
+    local svc dm
+    for svc in "${SERVICES[@]}"; do
+        if [ "$svc" = sddm.service ]; then
+            dm="$(readlink /etc/systemd/system/display-manager.service 2>/dev/null || true)"
+            if [ -n "$dm" ] && [ "$(basename "$dm")" != sddm.service ]; then
+                warn "Ya hay otro gestor de login habilitado ($(basename "$dm")), no habilito sddm."
+                continue
+            fi
+        fi
+        if systemctl is-enabled --quiet "$svc" 2>/dev/null; then
+            echo "  $svc ya está habilitado"
+        else
+            sudo systemctl enable "$svc"
+        fi
+    done
+}
+
+set_default_shell() {
+    local zsh_path current
+    zsh_path="$(command -v zsh)" || { warn "zsh no está instalado"; return; }
+    current="$(getent passwd "$USER" | cut -d: -f7)"
+    if [ "$current" = "$zsh_path" ]; then
+        echo "  zsh ya es tu shell"
+    else
+        chsh -s "$zsh_path"
+    fi
+}
 
 if ! $link_only; then
+    if $system; then
+        log "Instalando paquetes del sistema..."
+        install_pacman_packages packages/system/pacman.txt
+    fi
+
     log "Instalando paquetes pacman base..."
     install_pacman_packages packages/base/pacman.txt
 
@@ -94,6 +130,12 @@ if ! $link_only; then
         RUNZSH=no KEEP_ZSHRC=yes CHSH=no \
             sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
     fi
+
+    log "Configurando zsh como shell por defecto..."
+    set_default_shell
+
+    log "Habilitando servicios..."
+    enable_services
 
     if [ "$optional" = ask ]; then
         read -rp "¿Querés instalar los paquetes opcionales? [y/N]: " answer
@@ -116,18 +158,23 @@ mkdir -p "$HOME/Pictures/Wallpapers" "$HOME/.cache" "$HOME/.local/bin"
 log "Creando symlinks..."
 "$DOTFILES/link.sh"
 
+THEMES="$HOME/.config/hypr/themes"
+
 log "Revisando wallpapers de los themes..."
-for theme in "$DOTFILES"/hypr/themes/*/; do
+for theme in "$THEMES"/*/; do
     if [ ! -e "$theme/wallpaper" ]; then
-        warn "$(basename "$theme"): falta $(readlink "$theme/wallpaper" 2>/dev/null || echo "$theme/wallpaper")"
+        warn "$(basename "$theme"): falta $(readlink "$theme/wallpaper" 2>/dev/null || echo "$theme/wallpaper") (copiá tus fondos a ~/Pictures/Wallpapers)"
     fi
 done
 
-if [ -e "$DOTFILES/hypr/wallpaper" ]; then
-    readlink -f "$DOTFILES/hypr/wallpaper" > "$HOME/.cache/current-wallpaper"
-else
-    warn "No hay wallpaper activo: copiá tus fondos a ~/Pictures/Wallpapers y corré theme-switch <Nombre>."
-fi
+# Reaplica el theme activo (o el de por defecto si no hay ninguno) para que
+# existan kitty/theme.conf, waybar/colors.css, yazi/theme.toml, etc.
+# (themes/<Nombre>/kitty/theme.conf -> <Nombre>)
+current="$(readlink "$HOME/.config/kitty/theme.conf" 2>/dev/null || true)"
+[ -n "$current" ] && current="$(basename "$(dirname "$(dirname "$current")")")"
+[ -n "$current" ] && [ -d "$THEMES/$current" ] || current="$DEFAULT_THEME"
+log "Aplicando theme $current..."
+"$HOME/.local/bin/scripts/theme-switch" "$current"
 
 log "Instalación finalizada."
 log "Es necesario reiniciar la sesión."

@@ -1,0 +1,66 @@
+[mode]
+normal_main = { fg = "#1a1b1a", bg = "#c8c6bd", bold = true }
+normal_alt  = { fg = "#c8c6bd", bg = "reset" }
+select_main = { fg = "#1a1b1a", bg = "#8b4a2b", bold = true }
+select_alt  = { fg = "#8b4a2b", bg = "reset" }
+unset_main  = { fg = "#1a1b1a", bg = "#a8453a", bold = true }
+unset_alt   = { fg = "#a8453a", bg = "reset" }
+
+[status]
+overall = { fg = "#c8c6bd", bg = "#1a1b1a" }
+perm_type = { fg = "#8b4a2b", bold = true }
+perm_read = { fg = "#a89b6a" }
+perm_write = { fg = "#c8c6bd" }
+perm_exec = { fg = "#a8453a" }
+perm_sep = { fg = "#55574f" }
+progress_label = { fg = "#c8c6bd", bold = true }
+progress_normal = { fg = "#8b4a2b", bg = "#1a1b1a" }
+progress_error = { fg = "#a8453a", bg = "#1a1b1a" }
+
+[mgr]
+cwd = { fg = "#8b4a2b", bold = true }
+find_keyword = { fg = "#8b4a2b", bold = true, underline = true }
+find_position = { fg = "#a89b6a", bold = true }
+marker_copied = { fg = "#8b4a2b", bg = "#8b4a2b" }
+marker_cut = { fg = "#a8453a", bg = "#a8453a" }
+marker_marked = { fg = "#c8c6bd", bg = "#c8c6bd" }
+marker_selected = { fg = "#a89b6a", bg = "#a89b6a" }
+count_copied = { fg = "#1a1b1a", bg = "#8b4a2b" }
+count_cut = { fg = "#1a1b1a", bg = "#a8453a" }
+count_selected = { fg = "#1a1b1a", bg = "#a89b6a" }
+border_style = { fg = "#55574f" }
+hovered = { fg = "#c8c6bd", bg = "#242523", bold = true }
+
+[indicator]
+parent = { fg = "#a89b6a", bold = true }
+current = { fg = "#8b4a2b", bold = true }
+preview = { fg = "#a89b6a", bold = true }
+
+[tabs]
+active = { fg = "#1a1b1a", bg = "#8b4a2b" }
+inactive = { fg = "#c8c6bd", bg = "#242523" }
+
+[input]
+border = { fg = "#8b4a2b" }
+title = { fg = "#8b4a2b" }
+value = { fg = "#c8c6bd" }
+selected = { reversed = true }
+
+[pick]
+border = { fg = "#8b4a2b" }
+active = { fg = "#1a1b1a", bg = "#8b4a2b" }
+inactive = { fg = "#c8c6bd" }
+
+[confirm]
+border = { fg = "#8b4a2b" }
+title = { fg = "#8b4a2b" }
+body = { fg = "#c8c6bd" }
+list = { fg = "#c8c6bd" }
+btn_yes = { fg = "#1a1b1a", bg = "#8b4a2b" }
+btn_no = { fg = "#1a1b1a", bg = "#a8453a" }
+btn_labels = [ " Yes ", " No " ]
+
+[notify]
+title_info = { fg = "#8b4a2b" }
+title_warn = { fg = "#a89b6a" }
+title_error = { fg = "#a8453a" }

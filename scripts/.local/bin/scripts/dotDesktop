@@ -1,0 +1,19 @@
+#!/bin/bash
+
+if [[ -z "$1" || -z "$2" ]]; then
+  echo "Uso: dotDesktop <file> <filename-desktop>"
+  exit 1
+fi
+
+path_desktop="$HOME/.local/share/applications/$2.desktop"
+app_path="$(realpath "$1")"
+
+cat >"$path_desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Categories=Application;
+Exec="$app_path"
+Name=$2
+EOF
+
+echo "Success: $path_desktop"

@@ -1,0 +1,59 @@
+#!/bin/bash
+# Cambia el theme activo (kitty, waybar, yazi, zathura, wallpaper).
+# Uso: theme-switch [Nombre | --menu]   — sin argumento lista los themes; --menu abre wofi.
+
+# Todo se resuelve vía ~/.config (symlinks de stow), así no depende de dónde esté el repo.
+DOT="${XDG_CONFIG_HOME:-$HOME/.config}"
+THEMES="$DOT/hypr/themes"
+
+list_themes() {
+    find "$THEMES" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+}
+
+theme="$1"
+if [ "$theme" = "--menu" ]; then
+    theme=$(list_themes | wofi --dmenu --prompt "Theme") || exit 0
+elif [ -z "$theme" ]; then
+    echo "Themes disponibles:"
+    list_themes | sed 's/^/  /'
+    echo "Activo: $(basename "$(dirname "$(dirname "$(readlink "$DOT/kitty/theme.conf")")")")"
+    exit 0
+fi
+
+dir="$THEMES/$theme"
+if [ ! -d "$dir" ]; then
+    echo "No existe el theme '$theme'" >&2
+    list_themes >&2
+    exit 1
+fi
+
+link() { [ -e "$1" ] && ln -sfn "$1" "$2"; }
+
+link "$dir/kitty/theme.conf"   "$DOT/kitty/theme.conf"
+link "$dir/waybar/colors.css"  "$DOT/waybar/colors.css"
+link "$dir/yazi/theme.toml"    "$DOT/yazi/theme.toml"
+link "$dir/zathura/zathurarc"  "$DOT/zathura/zathurarc"
+# Los wallpapers viven fuera del repo (~/Pictures/Wallpapers): si falta, se mantiene el actual.
+wall_msg=""
+if [ -e "$dir/wallpaper" ]; then
+    ln -sfn "$dir/wallpaper" "$DOT/hypr/wallpaper"
+    mkdir -p "$HOME/.cache"
+    readlink -f "$DOT/hypr/wallpaper" > "$HOME/.cache/current-wallpaper"
+else
+    wall_msg="Falta el wallpaper: $(readlink "$dir/wallpaper" 2>/dev/null || echo "$dir/wallpaper")"
+    echo "Aviso: $wall_msg (se mantiene el wallpaper actual)" >&2
+fi
+
+# Recargar
+pkill -USR1 -x kitty 2>/dev/null
+pkill -USR2 -x waybar 2>/dev/null
+if pgrep -x hyprpaper >/dev/null; then
+    pkill -x hyprpaper
+    sleep 0.3
+    # (hyprctl dispatch exec no sirve con la config en Lua)
+    setsid -f hyprpaper >/dev/null 2>&1
+fi
+
+command -v notify-send >/dev/null && notify-send "Theme" "Activado: $theme${wall_msg:+
+$wall_msg}"
+echo "Theme activado: $theme"

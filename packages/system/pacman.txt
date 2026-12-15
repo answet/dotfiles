@@ -1,0 +1,6 @@
+# Paquetes del sistema base: normalmente ya los instala pacstrap.
+# install.sh solo los instala con --system.
+base
+linux
+linux-firmware
+efibootmgr

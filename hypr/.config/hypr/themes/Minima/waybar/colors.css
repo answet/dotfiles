@@ -1,0 +1,6 @@
+@define-color background #000000;
+@define-color foreground #e6e6e6;
+@define-color border     #292929;
+
+@define-color workspace-active-background #ffffff;
+@define-color workspace-active-color      #000000;

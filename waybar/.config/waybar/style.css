@@ -1,0 +1,20 @@
+@import url("colors.css");
+
+window#waybar {
+    background-color: @background;
+    color: @foreground;
+
+    border-bottom: 2px solid @border;
+}
+
+#workspaces button {
+    box-shadow: none;
+    border: none;
+    border-radius: 0px;
+}
+
+#workspaces button.active {
+    background: @workspace-active-background;
+    color: @workspace-active-color;
+    border-radius: 0px;
+}

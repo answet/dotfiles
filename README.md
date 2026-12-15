@@ -1,95 +1,82 @@
-
 ## Dotfiles
 
-Este repositorio contiene mis archivos de configuración (dotfiles) para una variedad de herramientas, aplicaciones y entorno de usuario.
-
-## Estructura del Repositorio
-
-- **hypr/**: Configuraciones para el compositor Hyprland.
-  - **hyprland.lua**: Configuración principal de Hyprland.
-  - **hyprlock.conf**: Configuración para hyprlock.
-  - **hyprpaper.conf**: Configuración para hyprpaper.
-  - **modules/**: Módulos personalizados.
-  - **scripts/**: Scripts personalizados.
-  - **wallpaper.jpg**: Imagen de fondo predeterminada.
-  
-- **install.sh**: Script que instala los paquetes necesarios y configura el entorno.
-- **kitty/**: Configuraciones para el terminal Kitty.
-  - **colors.conf -> /home/answet/.cache/wal/colors-kitty.conf**: Configuración de colores.
-  - **current-theme.conf**: Configuración del tema actual.
-  - **kitty.conf**: Configuración principal de Kitty.
-  - **skwd-theme.conf**: Configuración del tema SKWD.
-  
-- **link.sh**: Script que crea symlinks de los archivos de configuración en su ubicación correcta.
-- **nsxiv/**: Configuraciones para nsvix.
-  - **exec/**: Scripts ejecutables.
-  
-- **nvim/**: Configuraciones para Neovim.
-  - **init.lua**: Archivo de configuración principal.
-  - **nvim-pack-lock.json**: Archivo de bloqueo de paquetes Neovim.
-  
-- **packages/**: Carpeta que contiene listas de paquetes para `pacman` y `yay`.
-  - **base/**: Paquetes base.
-  - **optional/**: Paquetes opcionales.
-  
-- **README.md**: Documentación del repositorio.
-- **scripts/**: Scripts adicionales.
-  - **dotDesktop**: Script para crear `.desktop` files.
-  - **palette-preview**: Script para visualizar paletas de colores.
-  - **wallpaper-menu**: Script para seleccionar fondos de pantalla.
-  
-- **waybar/**: Configuraciones para Waybar.
-  - **colors.css -> /home/answet/.cache/wal/colors-waybar.css**: Configuración de colores.
-  - **config.jsonc**: Configuración principal.
-  - **style.css**: Estilo de Waybar.
-  
-- **wofi/**: Configuraciones para Wofi.
-  - **colors -> /home/answet/.cache/wal/colors**: Configuración de colores.
-  - **config**: Configuración principal.
-  - **style.css**: Estilo de Wofi.
-  
-- **yazi/**: Configuraciones para Yazi.
-  - **theme.toml**: Configuración del tema.
-  - **yazi.toml**: Configuración principal.
-  
-- **zsh**: Configuraciones para Zsh.
+Mis dotfiles para Arch Linux + Hyprland (config en Lua), quickshell, kitty, yazi, nvim (LazyVim), zathura y zsh.
 
 ## Instalación
 
-Para instalar los dotfiles y configurar el entorno, sigue estos pasos:
+```bash
+git clone <url-del-repo> ~/dotfiles
+cd ~/dotfiles
+./install.sh
+```
 
-1. Clona el repositorio en tu máquina:
+`install.sh` se puede volver a correr sin problema. Hace, en orden:
 
-   ```bash
-   git clone https://github.com/username/your-repo.git ~/.dotfiles
-   ```
+1. Instala los paquetes de `packages/base/` (pacman, AUR con `yay` y pipx). Si falta `yay`, lo compila.
+2. Instala Oh My Zsh y pone zsh como shell por defecto.
+3. Habilita `NetworkManager`, `bluetooth` y `sddm` (si ya hay otro gestor de login, no toca sddm).
+4. Pregunta si instalar los paquetes de `packages/optional/`.
+5. Crea los symlinks con GNU Stow (`link.sh`).
+6. Avisa qué wallpapers de los themes faltan y aplica el theme activo (o `Minima`).
 
-2. Ejecuta el script de instalación:
+Opciones:
 
-   ```bash
-   cd ~/.dotfiles
-   ./install.sh
-   ```
+| Opción          | Qué hace                                                      |
+| --------------- | ------------------------------------------------------------- |
+| `--optional`    | Instala los opcionales sin preguntar                          |
+| `--no-optional` | No instala los opcionales ni pregunta                         |
+| `--system`      | Instala también `packages/system/` (kernel, firmware, bootloader) |
+| `--link-only`   | Solo crea los symlinks y aplica el theme                      |
 
-3. Revisa las configuraciones y ajusta si es necesario.
+Los wallpapers **no** están en el repo: cada theme tiene un symlink a `~/Pictures/Wallpapers/<archivo>`. Copiá tus fondos ahí antes (o después) de instalar.
 
-## Configuración de Paquetes
+## Estructura (GNU Stow)
 
-### Paquetes para `pacman`
+Cada carpeta de primer nivel es un paquete de Stow y replica la estructura de `$HOME`:
 
-- **packages/base/pacman.txt**: Lista de paquetes para `pacman` base.
-- **packages/optional/pacman.txt**: Lista de paquetes opcionales para `pacman`.
+```
+hypr/.config/hypr/          -> ~/.config/hypr        (Hyprland, hyprlock, hypridle, themes/)
+kitty/.config/kitty/        -> ~/.config/kitty
+waybar/.config/waybar/      -> ~/.config/waybar
+wofi/.config/wofi/          -> ~/.config/wofi
+nsxiv/.config/nsxiv/        -> ~/.config/nsxiv
+yazi/.config/yazi/          -> ~/.config/yazi
+nvim/.config/nvim/          -> ~/.config/nvim
+zathura/.config/zathura/    -> ~/.config/zathura
+quickshell/.config/quickshell/{super,themes}  -> ~/.config/quickshell/...
+zsh/.zshrc                  -> ~/.zshrc
+scripts/.local/bin/scripts/ -> ~/.local/bin/scripts  (está en el PATH)
+packages/                   listas de paquetes (no se stowea)
+```
 
-### Paquetes para `yay`
+```bash
+./link.sh            # (re)crea todos los symlinks
+./link.sh hypr kitty # solo esos paquetes
+./link.sh -D nvim    # quita los symlinks de un paquete
+```
 
-- **packages/base/aur.txt**: Lista de paquetes para `yay` base.
-- **packages/optional/aur.txt**: Lista de paquetes opcionales para `yay`.
+Para sumar una config nueva: creá `<app>/.config/<app>/`, agregá `<app>` a `PACKAGES` en `link.sh` y corré `./link.sh <app>`.
+Si en el destino ya hay un archivo o carpeta real, `link.sh` lo mueve a `<nombre>.bak.<fecha>`.
 
-## Creación de Symlinks
+Los scripts usan siempre rutas de `~/.config` y `~/.local/bin`, así que el repo puede estar clonado en cualquier lado.
 
-El script `install.sh` crea symlinks de los archivos de configuración en su ubicación correcta. Esto permite que tus configuraciones estén actualizadas cada vez que clonas el repositorio.
+## Themes
 
-## Instalación de Paquetes Opcionales
+Los themes viven en `hypr/.config/hypr/themes/<Nombre>/` (kitty, waybar, yazi, zathura y el wallpaper).
 
-El script pregunta si deseas instalar los paquetes opcionales. Si eliges instalarlos, se instalarán los paquetes listados en `packages/optional/pacman.txt` y `packages/optional/aur.txt`.
+```bash
+theme-switch           # lista los themes y muestra el activo
+theme-switch Sangre    # activa un theme
+theme-switch --menu    # elige con wofi
+theme-new              # crea un theme nuevo de forma interactiva
+```
 
+También se pueden cambiar desde quickshell.
+
+## Paquetes
+
+- `packages/base/{pacman,aur,pipx}.txt`: lo necesario para este setup.
+- `packages/optional/{pacman,aur,pipx}.txt`: apps extra.
+- `packages/system/pacman.txt`: kernel, firmware y bootloader (solo con `--system`).
+
+Una línea por paquete; se ignoran las líneas vacías y las que empiezan con `#`.

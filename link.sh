@@ -1,46 +1,74 @@
 #!/usr/bin/env bash
-# Crea los symlinks de los dotfiles. Se puede correr las veces que quieras:
-# si en el destino hay un archivo/carpeta real (no un symlink) lo mueve a <nombre>.bak.<fecha>.
+# Crea los symlinks con GNU Stow. Cada carpeta del repo es un "paquete" que
+# replica la estructura de $HOME (ej: hypr/.config/hypr -> ~/.config/hypr).
+#
+# Uso: ./link.sh [paquete...]      (sin argumentos: todos)
+#      ./link.sh -D [paquete...]   (quita los symlinks)
+#
+# Se puede correr las veces que quieras. Antes de stowear:
+#   - borra symlinks viejos que apunten al repo (los del link.sh anterior)
+#   - mueve a <nombre>.bak.<fecha> cualquier archivo/carpeta real que choque
 
 set -euo pipefail
+shopt -s dotglob nullglob
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+TARGET="$HOME"
 
-# link <origen> <destino>
-link() {
-    local src="$1" dst="$2"
+PACKAGES=(hypr kitty waybar wofi nsxiv yazi nvim zathura quickshell zsh scripts)
 
-    if [ ! -e "$src" ]; then
-        echo "  ! Falta $src, lo salteo" >&2
+if ! command -v stow >/dev/null; then
+    echo "Falta GNU Stow: sudo pacman -S stow" >&2
+    exit 1
+fi
+
+action=restow
+if [ "${1:-}" = "-D" ]; then
+    action=delete
+    shift
+fi
+[ $# -gt 0 ] && PACKAGES=("$@")
+
+# prepare <origen en el paquete> <destino en $HOME>
+# Recorre igual que stow: si el destino es una carpeta real, entra; si no, ese es
+# el punto donde va el symlink y hay que dejarlo libre.
+prepare() {
+    local src="$1" dst="$2" child
+
+    if [ -d "$src" ] && [ ! -L "$src" ] && [ -d "$dst" ] && [ ! -L "$dst" ]; then
+        for child in "$src"/*; do
+            prepare "$child" "$dst/$(basename "$child")"
+        done
         return
     fi
 
-    mkdir -p "$(dirname "$dst")"
-
     if [ -L "$dst" ]; then
-        rm "$dst"
-    elif [ -e "$dst" ]; then
-        local bak="$dst.bak.$(date +%Y%m%d-%H%M%S)"
-        echo "  ! $dst ya existe, backup en $bak"
-        mv "$dst" "$bak"
+        case "$(readlink -f "$dst" 2>/dev/null)" in
+            "$DOTFILES"/*) rm "$dst"; return ;;   # symlink nuestro (viejo o de stow)
+        esac
+    elif [ ! -e "$dst" ]; then
+        return
     fi
 
-    ln -s "$src" "$dst"
-    echo "  $dst -> $src"
+    local bak="$dst.bak.$(date +%Y%m%d-%H%M%S)"
+    echo "  ! $dst ya existe, backup en $bak"
+    mv "$dst" "$bak"
 }
 
-echo "Linkeando configs"
-for dir in hypr kitty waybar wofi nsxiv yazi nvim zathura; do
-    link "$DOTFILES/$dir" "$CONFIG/$dir"
+for pkg in "${PACKAGES[@]}"; do
+    if [ ! -d "$DOTFILES/$pkg" ]; then
+        echo "  ! No existe el paquete '$pkg', lo salteo" >&2
+        continue
+    fi
+
+    if [ "$action" = restow ]; then
+        echo "Stoweando $pkg"
+        for entry in "$DOTFILES/$pkg"/*; do
+            prepare "$entry" "$TARGET/$(basename "$entry")"
+        done
+        stow --dir="$DOTFILES" --target="$TARGET" --restow "$pkg"
+    else
+        echo "Quitando $pkg"
+        stow --dir="$DOTFILES" --target="$TARGET" --delete "$pkg"
+    fi
 done
-
-echo "Linkeando quickshell"
-link "$DOTFILES/quickshell/super"  "$CONFIG/quickshell/super"
-link "$DOTFILES/quickshell/themes" "$CONFIG/quickshell/themes"
-
-echo "Linkeando zsh"
-link "$DOTFILES/zsh/.zshrc" "$HOME/.zshrc"
-
-echo "Linkeando scripts"
-link "$DOTFILES/scripts" "$HOME/.local/bin/scripts"

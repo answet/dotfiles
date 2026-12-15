@@ -109,7 +109,13 @@ alias la='eza -a --color=auto --icons auto'
 alias lt='eza --tree --color=auto --icons auto'
 alias fzf='fzf --height 40% --reverse'
 alias ia="llama cli -hf Qwen/Qwen2.5-7B-Instruct-GGUF:Q4_K_M"
+alias dwn='aria2c -x 8 -s 8'
+alias cl='claude'
 
 export PATH="$PATH:$HOME/.local/bin"
 export PATH="$HOME/.local/bin/scripts:$PATH"
 export QML_XHR_ALLOW_FILE_WRITE=1
+
+# opencode
+export PATH=/home/answet/.opencode/bin:$PATH
+

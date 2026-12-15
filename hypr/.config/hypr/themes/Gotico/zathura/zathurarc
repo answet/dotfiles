@@ -1,0 +1,39 @@
+set notification-error-bg       "#0d0a10"
+set notification-error-fg       "#a3243f"
+set notification-warning-bg     "#0d0a10"
+set notification-warning-fg     "#c97a4a"
+set notification-bg             "#0d0a10"
+set notification-fg             "#e0d6e6"
+
+set completion-bg               "#0d0a10"
+set completion-fg               "#e0d6e6"
+set completion-group-bg         "#1a1420"
+set completion-group-fg         "#e0d6e6"
+set completion-highlight-bg     "#c9a24a"
+set completion-highlight-fg     "#1a1420"
+
+set index-bg                    "#0d0a10"
+set index-fg                    "#9a7fb0"
+set index-active-bg             "#9a7fb0"
+set index-active-fg             "#0d0a10"
+
+set inputbar-bg                 "#0d0a10"
+set inputbar-fg                 "#e0d6e6"
+
+set statusbar-bg                "#0d0a10"
+set statusbar-fg                "#e0d6e6"
+
+set highlight-color             "#c97a4a"
+set highlight-active-color      "#a3243f"
+
+set default-bg                  "#0d0a10"
+set default-fg                  "#e0d6e6"
+set render-loading              "true"
+set render-loading-bg           "#0d0a10"
+set render-loading-fg           "#3a2e45"
+
+set recolor-lightcolor          "#0d0a10"
+set recolor-darkcolor           "#e0d6e6"
+set recolor                     "true"
+set font                        "JetBrainsMono Nerd Font"
+set guioptions                  none

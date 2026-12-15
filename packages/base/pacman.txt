@@ -1,8 +1,8 @@
-base
 base-devel
 
 zsh
 git
+stow
 wget
 curl
 openssh
@@ -26,10 +26,8 @@ python-pipx
 neovim
 vim
 
-linux
-linux-firmware
-efibootmgr
 networkmanager
+bluez
 brightnessctl
 zram-generator
 
@@ -87,5 +85,5 @@ qt6-wayland
 
 polkit-gnome
 
-ly
+sddm
 nsxiv
